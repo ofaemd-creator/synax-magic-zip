@@ -248,7 +248,7 @@ _UI_HTML = r"""<!DOCTYPE html>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SynaxMagicZIP — Sıkıştırılmış Klasör Kasası</title>
+  <title>Synax SMZ App — SynaxCode Akıllı Sıkıştırma Programı</title>
   <style>
     :root {
       --bg: #F7FAFB;
@@ -350,7 +350,7 @@ _UI_HTML = r"""<!DOCTYPE html>
         <rect x="10" y="11" width="4" height="4" rx="1"/>
       </svg>
       <div>
-        <div class="brand-title">SynaxMagicZIP — Akıllı Klasör Kasası</div>
+        <div class="brand-title">Synax SMZ App</div>
         <div class="brand-sub" id="archivePathLabel">Kasa yükleniyor...</div>
       </div>
     </div>
@@ -367,6 +367,12 @@ _UI_HTML = r"""<!DOCTYPE html>
   <div class="workspace">
     <section class="explorer" id="dropZone">
       <div class="crumbs" id="breadcrumbs"></div>
+      <div id="welcomeNotice" style="margin:10px 16px 0;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);display:flex;align-items:center;justify-content:space-between;gap:12px;">
+        <div style="font-size:12px;line-height:1.45;color:var(--ink);">
+          <strong>Synax SMZ App</strong> — <strong>SynaxCode</strong> ile yazılmış, kurulum gerektirmeyen akıllı sıkıştırma ve klasör kasası programıdır. Dosya veya klasörleri içine bırakın; küçültün, ön izleyin ve tek tıkla çıkarın.
+        </div>
+        <button type="button" onclick="document.getElementById('welcomeNotice').style.display='none'" style="padding:4px 8px;font-size:11px;shrink:0;">Gizle</button>
+      </div>
       <div class="drop-banner">
         Dosyaları veya bütün klasörleri doğrudan buraya <strong>sürükleyip bırakın</strong> — otomatik sıkıştırılır ve klasör gibi gezilir.
       </div>
@@ -704,7 +710,7 @@ def main() -> int:
     port = _find_free_port(args.port)
     srv = ThreadingHTTPServer(("127.0.0.1", port), make_handler(vault))
     url = f"http://127.0.0.1:{port}/"
-    print(f"SynaxMagicZIP Folder Vault running at {url} (archive: {vault.archive_path})")
+    print(f"Synax SMZ App running at {url} (archive: {vault.archive_path})")
     if not args.no_browser:
         threading.Timer(0.4, lambda: webbrowser.open(url)).start()
     try:
