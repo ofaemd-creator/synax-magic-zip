@@ -306,6 +306,22 @@ _UI_HTML = r"""<!DOCTYPE html>
     }
     .explorer.dragover .drop-banner { background: #D8F5F1; border-color: var(--accent); }
     .list { flex: 1; overflow-y: auto; padding: 8px 16px 20px; }
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+      gap: 10px; padding: 12px 16px 20px; overflow-y: auto; flex: 1; align-content: start;
+    }
+    .tile {
+      display: flex; flex-direction: column; align-items: center; text-align: center;
+      padding: 12px 8px; border-radius: 10px; border: 1px solid var(--line);
+      background: var(--surface); cursor: pointer; transition: 0.14s;
+    }
+    .tile:hover { border-color: #9ED8D2; background: #F0FAF9; }
+    .tile.active { border-color: var(--accent); background: var(--accent-soft); }
+    .tile-name {
+      font-size: 12px; font-weight: 600; margin-top: 8px; width: 100%;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .tile-meta { font-size: 10.5px; color: var(--muted); margin-top: 3px; }
     .row {
       display: grid; grid-template-columns: 28px 1fr 110px 72px 120px;
       align-items: center; gap: 8px; padding: 9px 10px; border-radius: 8px;
@@ -356,6 +372,7 @@ _UI_HTML = r"""<!DOCTYPE html>
     </div>
     <div class="toolbar">
       <span class="stat-pill" id="statsBadge">0 dosya</span>
+      <button id="viewToggleBtn" onclick="toggleViewMode()">Liste Görünümü</button>
       <input type="file" id="filePicker" multiple hidden />
       <input type="file" id="folderPicker" webkitdirectory directory multiple hidden />
       <button onclick="document.getElementById('filePicker').click()">Dosya Ekle</button>
@@ -395,6 +412,14 @@ _UI_HTML = r"""<!DOCTYPE html>
   <script>
     let cwd = '';
     let selectedPath = '';
+    let viewMode = localStorage.getItem('smz_view_mode') || 'grid';
+
+    function toggleViewMode() {
+      viewMode = (viewMode === 'grid') ? 'list' : 'grid';
+      try { localStorage.setItem('smz_view_mode', viewMode); } catch (_) {}
+      document.getElementById('viewToggleBtn').textContent = viewMode === 'grid' ? 'Liste Görünümü' : 'Klasör Görünümü';
+      loadDir(cwd);
+    }
 
     function fmtBytes(b) {
       if (b < 1024) return b + ' B';
@@ -449,12 +474,31 @@ _UI_HTML = r"""<!DOCTYPE html>
 
     function renderList(items) {
       const el = document.getElementById('itemList');
+      el.className = viewMode === 'grid' ? 'grid' : 'list';
       if (!items.length) {
-        el.innerHTML = '<div class="empty" style="margin:48px auto;">Bu klasör henüz boş. Dosya veya klasör sürükleyip bırakabilirsiniz.</div>';
+        el.innerHTML = '<div class="empty" style="margin:48px auto;grid-column:1/-1;">Bu klasör henüz boş. Dosya veya klasör sürükleyip bırakabilirsiniz.</div>';
         return;
       }
       el.innerHTML = '';
       for (const item of items) {
+        if (viewMode === 'grid') {
+          const tile = document.createElement('div');
+          tile.className = 'tile' + (selectedPath === item.path ? ' active' : '');
+          const icon = item.is_dir
+            ? '<svg width="42" height="42" viewBox="0 0 24 24" fill="#D8F5F1" stroke="#0F9D92" stroke-width="1.6"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>'
+            : '<svg width="38" height="38" viewBox="0 0 24 24" fill="#F7FAFB" stroke="#5C727C" stroke-width="1.6"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>';
+          tile.innerHTML = `
+            <div>${icon}</div>
+            <div class="tile-name" title="${item.name}">${item.name}</div>
+            <div class="tile-meta">${fmtBytes(item.compressed_bytes)} (-%${item.saved_pct})</div>
+          `;
+          tile.onclick = () => {
+            if (item.is_dir) loadDir(item.path);
+            else previewItem(item);
+          };
+          el.appendChild(tile);
+          continue;
+        }
         const row = document.createElement('div');
         row.className = 'row' + (selectedPath === item.path ? ' active' : '');
         const icon = item.is_dir
@@ -669,6 +713,12 @@ def make_handler(vault: SMZVaultArchive):
                 ctype = self.headers.get("Content-Type", "")
                 target_dir, entries = _parse_multipart(ctype, body)
                 res = vault.add_bytes(entries, target_dir=target_dir)
+                self._send_json(200, res)
+                return
+            if self.path == "/api/add-paths":
+                data = json.loads(body.decode("utf-8") or "{}")
+                paths = [Path(p) for p in (data.get("paths") or []) if str(p).strip()]
+                res = vault.add_local_paths(paths, target_dir=str(data.get("target_dir", "")))
                 self._send_json(200, res)
                 return
             if self.path == "/api/extract":
